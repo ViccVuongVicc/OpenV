@@ -3,12 +3,10 @@
 > **Tác giả:** Trần Võ Bá Vương ([@ViccVuongVicc](https://github.com/ViccVuongVicc))  
 > **Repository:** [ViccVuongVicc/OpenV](https://github.com/ViccVuongVicc/OpenV)
 
-Play motion-controlled games with your phone.
-
-A browser tab on your computer shows a Wii menu. Scan the QR code on screen and
-your phone becomes the remote: swing it and a hand cursor sweeps across the
-screen. Point at a channel, press A, and you're slicing fruit. No app, no
-console, no extra hardware. Up to **four phones** can join the same screen.
+Play motion-controlled games with your phone as the remote — no app, no
+console, no extra hardware. A browser tab on your computer shows a Wii-style
+menu. Scan the QR code, swing your phone, and a hand cursor sweeps across the
+screen. Up to **four phones** can join the same screen.
 
 <!-- demo video: drag openv_demo.mp4 into this line on github.com and it embeds -->
 
@@ -16,22 +14,27 @@ console, no extra hardware. Up to **four phones** can join the same screen.
 
 ```bash
 npm install
-npm start
+npm start          # HTTPS on port 8443 (required for motion sensors)
 ```
 
+| Flag | Effect |
+|------|--------|
+| `PORT=3000 npm start` | Run on a different port |
+| `HTTP=1 npm start` | HTTP only — mouse cursor, no phone sensors |
+| `NO_OPEN=1 npm start` | Don't auto-open Chrome |
+| `npm run dev` | Auto-reload server on file change |
+
 1. On macOS the server auto-opens Chrome at **https://localhost:8443/** in a
-   dedicated profile. Elsewhere, open that URL yourself (`NO_OPEN=1` skips the
-   auto-open).
-2. Scan the QR code with your phone on the same Wi-Fi and accept the
+   dedicated profile. Elsewhere, open that URL yourself.
+2. Scan the QR code with your phone **on the same Wi-Fi** and accept the
    certificate warning once.
-3. Tap **Enable motion sensors** and swing. There is no calibration step: the
-   pointer learns your phone's gyroscope conventions from the first second of
-   motion, whatever way you hold it.
+3. Tap **Enable motion sensors** and swing. No calibration needed: the pointer
+   learns your phone's gyroscope conventions from the first second of motion.
 
 On the remote: **A** is the action button, **B** or **⌂** goes back to the
 menu, **− / +** adjusts pointer speed, **1** re-centres the cursor. The mouse
 drives the cursor whenever no phone is connected, so every game stays playable
-on its own (`HTTP=1 npm start` for a quick mouse-only server).
+on its own.
 
 > [!WARNING]
 > **HTTPS is not optional, and it's the #1 thing that breaks.** Browsers gate
@@ -52,49 +55,74 @@ flowchart TD
     browser -. "rumble, per player" .-> phone
 ```
 
-A real Wii needs an IR sensor bar to know where the remote points; OpenV replaces it with pure software. The
-engine learns each phone's gyro axis conventions from its own data at runtime
-(they genuinely differ between devices), heals drift back toward the true pose
-between swings, and dead-reckons the cursor slightly ahead of the packet
-stream so it never feels laggy.
+A real Wii needs an IR sensor bar to know where the remote points; OpenV
+replaces it with pure software. The engine learns each phone's gyro axis
+conventions from its own data at runtime, heals drift between swings, and
+dead-reckons the cursor slightly ahead of the packet stream so it never feels
+laggy.
 
 ## The games
 
-| | | |
-| --- | --- | --- |
-| 🍉 **Fruit Ninja** | Swing the phone like a sword. Slice fruit, dodge bombs. Up to 4 blades on one board. | [`games/fruit-ninja`](games/fruit-ninja) |
-| 👾 **Alien Attack** | Lay the phone flat like a tray: roll it to fly, press A to fire. Endless saucer waves, three lives. | [`games/alien-attack`](games/alien-attack) |
-| 🎯 **Shooting Range** | Sixty seconds of pop-up targets. Point and press A; the small ones pay five times the big ones. | [`games/shooting-range`](games/shooting-range) |
-| 🎨 **Sketch** | Point at the canvas, press A to put the pen down, press again to lift. Ten colors, three brushes, an eraser. | [`games/drawing`](games/drawing) |
+All 9 games are live on the menu:
 
-Fruit Ninja is the most developed of the four, with multiplayer, criticals,
-and combos. Five more experiments (swordplay, table tennis, golf, island
-flyover, kart) still live in `games/`: they are hidden from the menu with
-`"hidden": true` in their `game.json`, but each remains playable at its
-`/games/<slug>/` URL.
+| | Game | Description |
+|---|---|---|
+| 🍉 | **Fruit Ninja** | Swing the phone like a sword. Slice fruit, dodge bombs. Up to 4 blades on one board. Multiplayer, criticals, combos. |
+| 👾 | **Alien Attack** | Lay the phone flat: roll to fly, press A to fire. Endless saucer waves, three lives. |
+| 🎯 | **Shooting Range** | 60 seconds of pop-up targets. Point and press A. Small targets pay 5× more. |
+| 🎨 | **Sketch** | Point at the canvas, press A to draw. 10 colors, 3 brushes, an eraser. |
+| ⚔️ | **Swordplay** | Duel a rival on the water. Your phone is the blade. |
+| 🏓 | **Table Tennis** | Be where the ball is. Swing for pace. First to 11. |
+| ⛳ | **Golf** | One par-4 hole. Swing the phone like a club. |
+| 🏝 | **Island Flyover** | Bank, climb, dive. Thread all 20 rings over the island. |
+| 🏎 | **Kart Time Trial** | Tilt to steer. Three laps, one clock, your own ghost. |
 
 ## Adding a game
 
 Drop a folder into `games/` with an `index.html`. The server discovers it on
-boot and the menu grows a channel; there is no registry to edit.
+boot and the menu grows a channel automatically — no registry to edit.
 
 ```
 games/your-game/
   index.html     loads socket.io + your game.js
   game.json      { title, tagline, emoji }   ← optional, for the channel card
-  logic.js       your rules, kept free of rendering so they test headlessly
+  logic.js       your rules, free of rendering so they test headlessly
   game.js        your renderer
 ```
 
 `core/channel.js` gives you a calibrated pointer, the player link, and the home
-button in a few lines; see any of the games for the pattern. `game.json` also
-takes `order` (lower comes first on the menu) and `hidden`.
+button in a few lines. See any existing game for the pattern. `game.json` also
+accepts `order` (lower = appears first on menu) and `hidden` (true = skip menu,
+still reachable at `/games/<slug>/`).
+
+## Architecture
+
+```
+server.js         Socket.io relay + static file server. Auto-discovers games/.
+public/           Launcher (index.html) + shared phone controller.
+  controller.html   The phone remote UI (D-pad, A/B buttons, gyro stream)
+  controller.js     Motion capture, calibration, Socket.io client
+  menu.js           Wii-style 3D channel menu, QR pairing, splash screen
+games/<slug>/     One folder per game.
+core/             Shared engine — imported by games, not the server.
+  channel.js        Pointer + player link for games
+  pointer.js        Dead-reckoning cursor engine
+  orientation.js    Gyro→screen-space transform
+  calibration.js    Auto-learns device axis conventions at runtime
+  filter.js         Low-pass + drift correction
+  gesture.js        Swing / shake detection
+  audio.js          Web Audio sound effects
+  splash.js         Animated intro / transition overlay
+scripts/
+  gen-cert.js       Self-signed TLS cert generation
+  tunnel.js         Optional cloudflared tunnel for remote play
+```
 
 ## Name
 
 Not affiliated with, endorsed by, or connected to Nintendo. "Wii" is Nintendo's
-trademark; this project is an independent, open-source take on playing
-motion-controlled games in a browser.
+trademark; this project is an independent, open-source take on motion-controlled
+games in a browser.
 
 ## License
 
