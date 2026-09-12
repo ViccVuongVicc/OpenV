@@ -339,6 +339,7 @@ function startGenericSensor() {
     // [x, y, z, w], device → world (ENU), same convention as the legacy matrix.
     latest = { quat: [q[0], q[1], q[2], q[3]] };
     els.diag.classList.add('hide');
+    flush();
   });
 
   genericSensor.addEventListener('error', (ev) => {

@@ -17,6 +17,11 @@ npm install
 npm start          # HTTPS on port 8443 (required for motion sensors)
 ```
 
+`localhost` is the address of the game screen on the computer. It is normal
+for the launcher and the Chrome window opened by OpenV to use
+`https://localhost:8443/`; a phone must not open `localhost`, because that
+would point back to the phone itself.
+
 | Flag | Effect |
 |------|--------|
 | `PORT=3000 npm start` | Run on a different port |
@@ -26,10 +31,22 @@ npm start          # HTTPS on port 8443 (required for motion sensors)
 
 1. On macOS the server auto-opens Chrome at **https://localhost:8443/** in a
    dedicated profile. Elsewhere, open that URL yourself.
-2. Scan the QR code with your phone **on the same Wi-Fi** and accept the
-   certificate warning once.
+2. Scan the QR code shown in the launcher with your phone **on the same Wi-Fi**.
+    The QR code contains the computer's LAN address, such as
+    `https://192.168.1.20:8443/controller`, not `localhost`. Accept the
+    self-signed certificate warning once on the phone.
 3. Tap **Enable motion sensors** and swing. No calibration needed: the pointer
    learns your phone's gyroscope conventions from the first second of motion.
+
+For a phone that is not on the same Wi-Fi, install `cloudflared` and run:
+
+```bash
+npm run tunnel
+```
+
+Open the printed **public controller link** on the phone. The tunnel uses a
+trusted HTTPS certificate, so no certificate warning is needed. The computer
+screen still opens locally at `http://localhost:8443/`.
 
 On the remote: **A** is the action button, **B** or **⌂** goes back to the
 menu, **− / +** adjusts pointer speed, **1** re-centres the cursor. The mouse
